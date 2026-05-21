@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:6.0
+    container_name: gridchain-mongodb
+    ports:
+      - '27017:27017'
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+      MONGO_INITDB_DATABASE: gridchain
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - gridchain
+
+  # Backend API Server
+  backend:
+    build: ./server
+    container_name: gridchain-backend
+    ports:
+      - '5000:5000'
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://admin:password123@mongodb:27017/gridchain
+      JWT_SECRET: your_super_secret_jwt_key_change_this_in_production
+      PORT: 5000
+      CORS_ORIGIN: http://localhost:3000
+      BLOCKCHAIN_RPC_URL: http://host.docker.internal:8545
+    depends_on:
+      - mongodb
+    networks:
+      - gridchain
+    command: npm run dev
+
+  # Frontend Application
+  frontend:
+    build: ./client
+    container_name: gridchain-frontend
+    ports:
+      - '3000:3000'
+    environment:
+      VITE_API_URL: http://localhost:5000/api
+      VITE_SOCKET_URL: http://localhost:5000
+    depends_on:
+      - backend
+    networks:
+      - gridchain
+    command: npm run dev
+
+  # AI Engine Service
+  ai-engine:
+    build: ./ai-engine
+    container_name: gridchain-ai
+    ports:
+      - '5001:5001'
+    environment:
+      PORT: 5001
+      DEBUG: 'False'
+      MODEL_PATH: ./model/price_predictor.pkl
+    networks:
+      - gridchain
+    command: python api/predict.py
+
+  # Blockchain Node (Optional - Hardhat)
+  # Requires running: npx hardhat node
+  # This is commented out as it's usually run separately in development
+
+volumes:
+  mongodb_data:
+
+networks:
+  gridchain:
+    driver: bridge
